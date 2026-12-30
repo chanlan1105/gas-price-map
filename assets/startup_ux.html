@@ -186,13 +186,17 @@
 </div>
 
 <script defer>
-    var isPaginationNav = !!window.location.hash;
+    var isPaginationNav = !!window.location.hash || !!window.appIsAutoRefresh;
     if (isPaginationNav) {
         window.appSkipRecenter = true;
     }
 
     (function () {
         var startupOverlay = document.getElementById('startup-overlay');
+        // Hide before first paint on reloads/tab switches so there is no white splash flash.
+        if (isPaginationNav && startupOverlay) {
+            startupOverlay.style.display = 'none';
+        }
         var startupIcon = document.getElementById('startup-icon');
         var startupModal = document.getElementById('startup-modal');
         var loadingOverlay = document.getElementById('loading-overlay');

@@ -1,2 +1,12 @@
+/
+    Cache-Control: public, max-age=0, must-revalidate
+/super
+    Cache-Control: public, max-age=0, must-revalidate
+/diesel
+    Cache-Control: public, max-age=0, must-revalidate
+/stats
+    Cache-Control: public, max-age=0, must-revalidate
 /*.html
-    Cache-Control: public, max-age=1800, must-revalidate
+    Cache-Control: public, max-age=0, must-revalidate
+/version.json
+    Cache-Control: no-store

@@ -1,0 +1,83 @@
+<script>
+(function () {
+    'use strict';
+
+    var BUILT_AT_MS = __BUILT_AT_MS__;
+    var STALE_MS = 30 * 60 * 1000;
+    var CHECK_COOLDOWN_MS = 60 * 1000;
+    var GUARD_KEY = 'essence_reloaded_for';
+    var lastCheckMs = 0;
+    var checking = false;
+    var userInteracted = false;
+
+    // Strip the cache-busting parameter once loaded, while flagging startup_ux.html to skip the splash.
+    if (location.search.indexOf('_v=') !== -1) {
+        window.appIsAutoRefresh = true;
+        var params = new URLSearchParams(location.search);
+        params.delete('_v');
+        var cleanSearch = params.toString();
+        history.replaceState(null, '', location.pathname + (cleanSearch ? '?' + cleanSearch : '') + location.hash);
+    }
+
+    /**
+     * Marks that the user has interacted with the page so an in-flight initial-load check will not reload abruptly.
+     */
+    function markInteracted() {
+        userInteracted = true;
+    }
+
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (evt) {
+        window.addEventListener(evt, markInteracted, { once: true, passive: true });
+    });
+
+    /**
+     * Checks whether a newer build has been published and reloads the page with state preserved if so.
+     *
+     * @param {boolean} isInitialCheck - True only for the check executed immediately on page open.
+     * @returns {Promise<void>} Resolves once the check finishes or is skipped.
+     */
+    async function checkForUpdate(isInitialCheck) {
+        if (location.protocol !== 'http:' && location.protocol !== 'https:') { return; }
+        if (checking) { return; }
+
+        var now = Date.now();
+        if (now - BUILT_AT_MS < STALE_MS || now - lastCheckMs < CHECK_COOLDOWN_MS) { return; }
+
+        checking = true;
+        lastCheckMs = now;
+        try {
+            var res = await fetch('version.json?t=' + now, { cache: 'no-store' });
+            if (!res.ok) { return; }
+            var data = await res.json();
+            var remoteBuiltAt = Number(data && data.built_at);
+            if (!isFinite(remoteBuiltAt) || remoteBuiltAt <= BUILT_AT_MS) { return; }
+            if (isInitialCheck && userInteracted) { return; }
+
+            try {
+                if (sessionStorage.getItem(GUARD_KEY) === String(remoteBuiltAt)) { return; }
+                sessionStorage.setItem(GUARD_KEY, String(remoteBuiltAt));
+            } catch (ignore) { /* Storage may be disabled in private browsing. */ }
+
+            var hash = '';
+            if (typeof window.appBeforeRefresh === 'function') {
+                hash = window.appBeforeRefresh() || '';
+            }
+            window.location.replace(location.pathname + '?_v=' + remoteBuiltAt + hash);
+        } catch (ignore) {
+            // Network errors (e.g., offline mobile wake-up) are retried on the next visibility event.
+        } finally {
+            checking = false;
+        }
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') { checkForUpdate(false); }
+    });
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) { checkForUpdate(false); }
+    });
+
+    // Catch the case where the browser opened a stale HTTP-cached HTML file directly.
+    checkForUpdate(true);
+}());
+</script>
