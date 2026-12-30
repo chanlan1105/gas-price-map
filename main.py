@@ -4,14 +4,56 @@ Entry point for the automated build: fetches the station feed once, records pric
 from __future__ import annotations
 
 import argparse
+import json
+import shutil
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
 from scripts import freeze_clusters, history, stats
 from scripts.interactive_map import REGIONS, MapData, MapRenderer
 
 # Maps each gas type to the page it is rendered on.
 MAP_FILES: dict[str, str] = {"Régulier": "index.html", "Super": "super.html", "Diesel": "diesel.html"}
+BUILD_DIR: Path = Path("build")
+HEADERS_PATH: Path = Path(__file__).parent / "assets" / "_headers"
+VERSION_FILE: str = "version.json"
+
+
+def copy_headers(output_dir: Path = BUILD_DIR) -> None:
+    """
+    Copies ``assets/_headers`` into the build output for Cloudflare Pages.
+
+    Parameters
+    ----------
+    output_dir : Path, default=Path("build")
+        Directory to copy ``_headers`` into.
+    """
+    if HEADERS_PATH.exists():
+        output_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy(HEADERS_PATH, output_dir / "_headers")
+
+
+def write_version_file(built_at_ms: int, output_dir: Path = BUILD_DIR) -> Path:
+    """
+    Writes a tiny manifest used by open tabs to detect newer builds without re-downloading full HTML pages.
+
+    Parameters
+    ----------
+    built_at_ms : int
+        Build timestamp in Unix epoch milliseconds.
+    output_dir : Path, default=Path("build")
+        Directory to write ``version.json`` into.
+
+    Returns
+    -------
+    Path
+        Path of the written manifest file.
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
+    path = output_dir / VERSION_FILE
+    path.write_text(json.dumps({"built_at": built_at_ms}), encoding="utf-8")
+    return path
 
 
 def record_history(map_data: MapData, fetched_at: datetime) -> None:
@@ -43,9 +85,14 @@ def record_history(map_data: MapData, fetched_at: datetime) -> None:
         conn.close()
 
 
-def render_statistics() -> None:
+def render_statistics(built_at_ms: int) -> None:
     """
     Builds ``stats.html`` from the history database, which is only read.
+
+    Parameters
+    ----------
+    built_at_ms : int
+        Build timestamp in Unix epoch milliseconds embedded for client-side freshness checks.
     """
     conn = history.connect()
     try:
@@ -55,7 +102,7 @@ def render_statistics() -> None:
     if data is None:
         print("Statistics page skipped: no history recorded yet")
         return
-    print(f"Statistics page saved to {stats.render_stats_page(data)}")
+    print(f"Statistics page saved to {stats.render_stats_page(data, built_at_ms=built_at_ms)}")
 
 
 def main() -> int:
@@ -88,18 +135,24 @@ def main() -> int:
             print(f"History recording failed: {exc!r}", file=sys.stderr)
             exit_code = 1
 
+    built_at_ms = int(fetched_at.timestamp() * 1000)
+
     # --- Render the maps ---------------------------------------------------------------
     for gas_type, filename in MAP_FILES.items():
         print(f"Rendering {gas_type} map...")
-        MapRenderer(map_data.df, gas_type=gas_type, filename=filename).render()
+        MapRenderer(map_data.df, gas_type=gas_type, filename=filename, built_at_ms=built_at_ms).render()
 
     # --- Render the statistics page ----------------------------------------------------
     # Also runs with --no-history (it only reads the database), but a failure must not stop the deploy.
     try:
-        render_statistics()
+        render_statistics(built_at_ms)
     except Exception as exc:  # noqa: BLE001 - sqlite, disk or pandas failures must not stop the maps
         print(f"Statistics page failed: {exc!r}", file=sys.stderr)
         exit_code = 1
+
+    # Copy headers and write version manifest last so clients never see a new version before HTML files exist.
+    copy_headers()
+    write_version_file(built_at_ms)
 
     return exit_code
 

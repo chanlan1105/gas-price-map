@@ -158,6 +158,8 @@
     var MOBILE_QUERY = window.matchMedia('(max-width: 768px)');
 
     var state = { region: ALL, hours: 24 };
+    var skipAutoRegion = false;
+    var STATE_STORAGE_KEY = 'essence_stats_state';
     var clustersById = {};
     DATA.clusters.forEach(function (c) { clustersById[c.id] = c; });
 
@@ -407,7 +409,7 @@
             });
             L.marker([lat, lon], { icon: icon, zIndexOffset: 1000, interactive: false }).addTo(map);
             var region = regionNear(lat, lon);
-            if (region !== null && clustersById[region]) {
+            if (!skipAutoRegion && region !== null && clustersById[region]) {
                 state.region = region;
                 select.value = String(region);
                 update(true);
@@ -559,11 +561,60 @@
 
     window.addEventListener('resize', function () { map.invalidateSize(); });
 
+    /**
+     * Saves the current stats view before an automatic refresh so the user lands on the same region and window.
+     *
+     * @returns {string} Empty string (no URL hash is needed on the stats page).
+     */
+    window.appBeforeRefresh = function () {
+        try {
+            sessionStorage.setItem(STATE_STORAGE_KEY, JSON.stringify({
+                region: state.region,
+                hours: state.hours,
+                open: panel.classList.contains('open')
+            }));
+        } catch (ignore) { /* Storage may be disabled in private browsing. */ }
+        return '';
+    };
+
+    /**
+     * Restores stats view state saved right before an automatic refresh.
+     */
+    function restoreState() {
+        var raw = null;
+        try {
+            raw = sessionStorage.getItem(STATE_STORAGE_KEY);
+            sessionStorage.removeItem(STATE_STORAGE_KEY);
+        } catch (ignore) { return; }
+        if (!raw) { return; }
+        try {
+            var saved = JSON.parse(raw);
+            if (saved && (saved.region === ALL || clustersById[saved.region])) {
+                state.region = saved.region;
+                select.value = String(state.region);
+                skipAutoRegion = true;
+            }
+            if (saved && (saved.hours === 24 || saved.hours === 72 || saved.hours === 168)) {
+                state.hours = saved.hours;
+                Array.prototype.forEach.call(document.getElementById('toggle').children, function (b) {
+                    b.classList.toggle('active', parseInt(b.dataset.hours, 10) === state.hours);
+                });
+            }
+            if (saved && saved.open) {
+                panel.classList.add('open');
+                document.getElementById('app').classList.add('sheet-open');
+                handle.setAttribute('aria-expanded', 'true');
+            }
+        } catch (ignore) { /* Ignore malformed state payloads. */ }
+    }
+
     buildSelector();
+    restoreState();
     buildColorbar(document.getElementById('map'), DATA.gas_type, DATA.colors.index, DATA.colors.colors);
     update(true);
     locateUser();
 }());
 </script>
+<!--AUTO_REFRESH-->
 </body>
 </html>

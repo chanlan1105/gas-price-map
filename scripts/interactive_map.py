@@ -154,9 +154,10 @@ class BaseMapRenderer:
     TILE_ATTR: str = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
     PAGE_TITLE: str = "Québec Real-Time Gas Map"
 
-    def __init__(self, stations: gpd.GeoDataFrame, filename: str = "index.html"):
+    def __init__(self, stations: gpd.GeoDataFrame, filename: str = "index.html", built_at_ms: int | None = None):
         self.stations = stations.copy()
         self.filename = filename
+        self.built_at_ms: int = int(time.time() * 1000) if built_at_ms is None else built_at_ms
         self.inter_map: folium.Map = None
         self.rendered_at: str = None
 
@@ -420,8 +421,10 @@ class MapRenderer(BaseMapRenderer):
     COLORS: list[str] = COLORS
     __map_center: tuple[float, float] = (45.55, -73.60)
 
-    def __init__(self, stations: gpd.GeoDataFrame, gas_type: str = "Régulier", filename: str = "index.html"):
-        super().__init__(stations, filename)
+    def __init__(
+        self, stations: gpd.GeoDataFrame, gas_type: str = "Régulier", filename: str = "index.html", built_at_ms: int | None = None
+    ):
+        super().__init__(stations, filename, built_at_ms=built_at_ms)
         self.gas_type = gas_type
         self.colormap: cm.LinearColormap = None
 
@@ -472,6 +475,14 @@ class MapRenderer(BaseMapRenderer):
         verbose_marker_js = f"<script>{js_content}</script>"
         self.inter_map.get_root().html.add_child(folium.Element(verbose_marker_js))
     
+    def _add_auto_refresh_js(self):
+        """
+        Inject client-side freshness checking so stale open tabs silently reload when a newer build is published.
+        """
+        js_path = Path(__file__).parent.parent / "assets" / "auto_refresh.html"
+        js_content = js_path.read_text(encoding="utf-8").replace("__BUILT_AT_MS__", str(self.built_at_ms))
+        self.inter_map.get_root().html.add_child(folium.Element(js_content))
+
     def _add_geolocation_js(self):
         """
         Add geolocation and recenter FAB JS/HTML.
@@ -520,7 +531,7 @@ class MapRenderer(BaseMapRenderer):
                             mapInstance.fitBounds = originalFitBounds; // Restore it
                             return mapInstance;
                         };
-                        setTimeout(function() { history.replaceState(null, null, ' '); }, 500);
+                        setTimeout(function() { history.replaceState(null, '', location.pathname); }, 500);
                     }
                     return mapInstance;
                 };
@@ -546,6 +557,12 @@ class MapRenderer(BaseMapRenderer):
                     window.location.href = href;
                 }
             }
+            window.appBeforeRefresh = function () {
+                var map = getMapInstance();
+                if (!map) { return ''; }
+                var center = map.getCenter();
+                return '#' + center.lat.toFixed(5) + ',' + center.lng.toFixed(5) + ',' + map.getZoom();
+            };
             // The Stats link is left out: the statistics minimap has its own view, so no hash is passed to it.
             document.querySelectorAll('.map-footer a:not([href="stats.html"])').forEach(function (a) {
                 a.addEventListener('click', function (e) { saveMapState(e, a.href); });
@@ -592,6 +609,7 @@ class MapRenderer(BaseMapRenderer):
         self._add_colorbar()
         self._update_popover_styles()
         self._add_verbose_marker_js()
+        self._add_auto_refresh_js()
         self._add_geolocation_js()
         self._add_footer()
 

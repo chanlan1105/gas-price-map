@@ -27,6 +27,8 @@ DATA_PLACEHOLDER: str = "__STATS_DATA__"
 COLORBAR_PATH: Path = Path(__file__).parent.parent / "assets" / "colorbar.html"
 COLORBAR_PLACEHOLDER: str = "<!--COLORBAR-->"
 NAVBAR_PLACEHOLDER: str = "<!--NAVBAR-->"
+AUTO_REFRESH_PATH: Path = Path(__file__).parent.parent / "assets" / "auto_refresh.html"
+AUTO_REFRESH_PLACEHOLDER: str = "<!--AUTO_REFRESH-->"
 
 
 def _json_list(values: np.ndarray, digits: int = 2) -> list[float | None]:
@@ -162,7 +164,7 @@ def build_stats(
     }
 
 
-def render_stats_page(data: dict, output_dir: Path = Path("build")) -> Path:
+def render_stats_page(data: dict, output_dir: Path = Path("build"), built_at_ms: int | None = None) -> Path:
     """
     Writes the statistics page with its data embedded.
 
@@ -172,19 +174,26 @@ def render_stats_page(data: dict, output_dir: Path = Path("build")) -> Path:
         Output of `build_stats`.
     output_dir : Path, default=Path("build")
         Directory to write ``stats.html`` into.
+    built_at_ms : int, optional
+        Build timestamp in Unix epoch milliseconds embedded for client-side freshness checks. Defaults to the
+        last timestamp in ``data["times"]``.
 
     Returns
     -------
     Path
         Path of the written page.
     """
+    if built_at_ms is None:
+        built_at_ms = int(data["times"][-1]) * 1000
     # "</" is escaped so a station name can never close the script tag that holds the data.
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).replace("</", "<\\/")
     colorbar = COLORBAR_PATH.read_text(encoding="utf-8")
+    auto_refresh = AUTO_REFRESH_PATH.read_text(encoding="utf-8").replace("__BUILT_AT_MS__", str(built_at_ms))
     page = (
         TEMPLATE_PATH.read_text(encoding="utf-8")
         .replace(COLORBAR_PLACEHOLDER, colorbar)
         .replace(NAVBAR_PLACEHOLDER, render_navbar("stats"))
+        .replace(AUTO_REFRESH_PLACEHOLDER, auto_refresh)
         .replace(DATA_PLACEHOLDER, payload)
     )
     output_dir.mkdir(parents=True, exist_ok=True)
