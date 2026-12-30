@@ -34,7 +34,7 @@ The database (`data/history.sqlite`, or the path in the `ESSENCE_DB` environment
 
 - The price at time T is the latest change at or before T.
 - The feed has no station ID, so stations are keyed on name and coordinates. A renamed station at the same coordinates keeps its history.
-- Each run prunes data older than 10 days, but keeps the last price at or before the cutoff for every station and fuel.
+- Each run prunes data older than 18 days, but keeps the last price at or before the cutoff for every station and fuel.
 - Once per day the database is copied to `data/backups/history-YYYY-MM-DD.sqlite` (the last 7 are kept) using SQLite's online backup, which is safe while the build is running.
 
 ## Verbose Marker Selection Logic
@@ -140,7 +140,7 @@ This reads the history database (no network), fits about 19 clusters on the last
 
 ## Statistics Page
 
-`stats.html` (linked as "Stats" in the map footer) shows, for one region or all regions, the hourly minimum, maximum and mean Régulier price over 24 hours, 3 days or 7 days. For a single region it also shows the difference from the Greater Montréal average, and, for island regions, from the rest of the island. A minimap colours only the selected region's stations with the same colour scale as the main map.
+`stats.html` (linked as "Stats" in the map footer) shows, for one region or all regions, the hourly minimum, maximum and mean Régulier price over 24 hours, 3 days, 7 days or 14 days. The 14-day chart scrolls horizontally on desktop to match the 7-day scale (and both 7-day and 14-day scroll on mobile to match the 3-day scale), with a pinned y-axis and edge carets. For a single region it also shows the difference from the Greater Montréal average, and, for island regions, from the rest of the island. A minimap colours only the selected region's stations with the same colour scale as the main map.
 
 - [scripts/stats.py](scripts/stats.py) rebuilds each station's hourly price from the stored changes (`history.hourly_prices`, also used by the clustering), summarizes it per cluster, and embeds the result in the page built from [assets/stats.html](assets/stats.html). The database is only read, so the `--no-history` preview build also gets the page.
 - The page needs the frozen clusters. Without them it only offers "All regions".

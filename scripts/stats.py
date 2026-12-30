@@ -19,7 +19,7 @@ from scripts.history import hourly_prices
 from scripts.interactive_map import COLORS, build_colormap, render_navbar
 
 STATS_GAS_TYPE: str = "Régulier"
-HISTORY_DAYS: int = 7  # The longest window on the page.
+HISTORY_DAYS: int = 14  # The longest window on the page.
 UNCLUSTERED: int = -1  # Series id for stations that belong to no cluster.
 MAX_RUN_LAG_SECONDS: int = 1800  # How long after the latest recorded run the page still counts as having current prices.
 TEMPLATE_PATH: Path = Path(__file__).parent.parent / "assets" / "stats.html"
@@ -110,7 +110,7 @@ def build_stats(
         Connection from `history.connect`.
     gas_type : str, default="Régulier"
         Fuel to report.
-    days : int, default=7
+    days : int, default=14
         Length of the history, ending at the render time.
     now : datetime, optional
         Render time (timezone-aware). Defaults to the current time.

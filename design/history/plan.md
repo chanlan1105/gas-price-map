@@ -1,6 +1,6 @@
 # Gas Price History: Plan
 
-_Status: draft 15, 2026-11-19. Phase 1 complete; Phase 2 on hold._
+_Status: draft 16, 2026-12-30. Phase 1 complete; Phase 2 on hold._
 
 > **Keep this plan current.** Update it whenever a decision is confirmed, something is implemented, or an open question is resolved or added, and add a changelog line with the date. Do it in the same turn as the change, not later.
 
@@ -96,14 +96,14 @@ Implement steps 1-2 and 6 first, compare the result against the frozen snapshot 
 
 ## Storage (implemented in `scripts/history.py`, draft 9)
 
-- SQLite file on the Pi (WAL mode, daily `.backup`). About 10 days of retention, keeping the last price before the cutoff for each station.
+- SQLite file on the Pi (WAL mode, daily `.backup`). About 18 days of retention, keeping the last price before the cutoff for each station.
 - Tables:
   - `runs(run_id, fetched_at)`, one row per successful fetch
   - `stations(id, key, name, brand, address, region, lat, lon, cluster, first_seen, last_seen)`
   - `clusters(id, name, is_island)` (schema v2: the frozen regions)
   - `price_changes(station_id, gas_type, price, observed_at)`, inserted only when the price differs from the last stored value
 - Size estimate: a few MB per day, far below the SD card capacity.
-- As built: DB at `data/history.sqlite` (override with `ESSENCE_DB`, git-ignored); 10-day retention keeping the boundary price; a NULL price records a fuel no longer sold; only `REGIONS`-filtered stations are stored; renamed stations are matched by coordinates; daily backups (last 7) in `data/backups/`. The preview build (development branch) runs with `--no-history` so each fetch is recorded once. A history failure never blocks the map build (non-zero exit only).
+- As built: DB at `data/history.sqlite` (override with `ESSENCE_DB`, git-ignored); 18-day retention keeping the boundary price; a NULL price records a fuel no longer sold; only `REGIONS`-filtered stations are stored; renamed stations are matched by coordinates; daily backups (last 7) in `data/backups/`. The preview build (development branch) runs with `--no-history` so each fetch is recorded once. A history failure never blocks the map build (non-zero exit only).
 
 ## Chart values
 
@@ -154,6 +154,7 @@ Implement steps 1-2 and 6 first, compare the result against the frozen snapshot 
 
 ## Changelog
 
+- 2026-12-30: draft 16. History retention raised from 10 to 18 days (`KEEP_DAYS` in `scripts/history.py`). Statistics page extended from 7 to 14 days (`HISTORY_DAYS` in `scripts/stats.py`) with a **14 d** toggle in `assets/stats.html` that scrolls horizontally to keep the **7 d** scale on desktop (and both **7 d** and **14 d** scroll on mobile to keep the **3 d** scale), with a pinned y-axis, centred HTML legend, and edge scroll carets.
 - 2026-11-19: draft 15. Phase 1 accepted and committed as `88a0bb8` (statistics page, cluster charts, shared navbar and colourbar, dev-only Playwright dependency). The chart is the mean with min and max, not the median with IQR; that change is accepted for Phase 1. Phase 2 (time slider) is on hold. Build order step 8 (compare history fit with the frozen clusters, then re-freeze on the Pi) is unchanged and still open.
 - 2026-11-19: draft 14. Clustering scripts match the plan. `history.py` gains `hourly_prices` (moved from `stats.py`), `epoch_seconds`, `fit_grid` and `span_hours`. `clustering.py` gains `history_features`, `hourly_premium`, `load_history_fit`, `cluster_quality` and `quality_lines`; `fit` and `fit_target` take an optional hourly premium matrix; `Params` gains `history_weight` (3) and `min_coverage` (0.5); `report` adds a within-cluster `corr` column given a premium matrix. `freeze_clusters` fits from the database (no network), over the last `FIT_DAYS` (3) days, refuses under `MIN_FIT_HOURS` (24), and prints in-sample and split-half scores; stations with under 50% of the hours priced are left NULL and placed by proximity. `preview.py` gains `--history` (default when at least 24 h exist) and `--snapshot`. Tested on a copy of the 95 h database: 20 clusters, 960 of 961 stations fitted, shape R² 0.301 in sample and 0.302 out of sample, within-cluster correlation 0.43 and 0.46. The frozen clusters on the Pi have not been re-frozen.
 - 2026-11-19: draft 13. Decisions: (1) fit clusters on the hourly Régulier premium over the most recent 3 days, or as much as is available (resolves OQ 11 and OQ 8: raw trajectory, no hour-of-day profile); the 7-day re-run is no longer a precondition; (2) grades other than Régulier are out of scope (resolves OQ 9). The proposal is no longer on hold and `FIT_DAYS` is 3 (was 7). Open question 10 now starts at `w = 3`. Nothing in `scripts/` changed yet.

@@ -41,7 +41,48 @@
         flex: 1; height: 36px; border: 1px solid #ccc; border-radius: 8px; background: #fff; font-size: 14px; cursor: pointer;
     }
     .toggle button.active { background: #007aff; border-color: #007aff; color: #fff; }
-    .chart-box { position: relative; height: 260px; background: #fff; border-radius: 10px; padding: 8px; margin-bottom: 14px; }
+    .chart-box {
+        display: flex; flex-direction: column; height: 260px; background: #fff;
+        border-radius: 10px; padding: 8px; margin-bottom: 14px;
+    }
+    .chart-row { display: flex; flex: 1; min-height: 0; }
+    #chart-yaxis { flex: 0 0 50px; width: 50px; height: 100%; }
+    .chart-scroll-wrap { position: relative; flex: 1; min-width: 0; display: flex; }
+    .chart-scroll {
+        flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+        --fade-size: 2rem;
+        --fade-start: 0px;
+        --fade-end: 0px;
+        mask:
+            linear-gradient(black, black) no-clip subtract,
+            linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+            linear-gradient(to right, transparent, black) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+        animation: reveal-fade-start linear both, hide-fade-end linear both;
+        animation-timeline: scroll(self inline);
+        animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+    }
+    @keyframes reveal-fade-start { to { --fade-start: var(--fade-size); } }
+    @keyframes hide-fade-end { from { --fade-end: var(--fade-size); } }
+    .chart-inner { position: relative; width: 100%; height: 100%; }
+    .scroll-caret {
+        position: absolute; top: calc(50% - 10px); transform: translateY(-50%);
+        width: 18px; height: 18px; padding: 2px; border-radius: 50%;
+        color: #555; background: rgba(255, 255, 255, 0.85);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+        pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 2;
+    }
+    .scroll-caret.left { left: 2px; }
+    .scroll-caret.right { right: 2px; }
+    .scroll-caret.visible { opacity: 1; }
+    .chart-legend { display: flex; justify-content: center; gap: 14px; flex: none; padding-top: 6px; }
+    .chart-legend button {
+        display: inline-flex; align-items: center; gap: 6px; padding: 0; border: none; background: none;
+        font: 12px sans-serif; color: #666; cursor: pointer;
+    }
+    .chart-legend button.hidden { opacity: 0.45; text-decoration: line-through; }
+    .chart-legend .swatch { width: 12px; height: 12px; border-radius: 2px; flex: none; }
+    @property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+    @property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
     .compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 14px; }
     .compare .value.up { color: #c0392b; }
     .compare .value.down { color: #1e8e3e; }
@@ -130,8 +171,21 @@
                 <button type="button" data-hours="24" class="active">24 h</button>
                 <button type="button" data-hours="72">3 d</button>
                 <button type="button" data-hours="168">7 d</button>
+                <button type="button" data-hours="336">14 d</button>
             </div>
-            <div class="chart-box"><canvas id="chart"></canvas></div>
+            <div class="chart-box">
+                <div class="chart-row">
+                    <canvas id="chart-yaxis" aria-hidden="true"></canvas>
+                    <div class="chart-scroll-wrap">
+                        <div class="chart-scroll" id="chart-scroll" role="region" aria-label="Price history chart" tabindex="0">
+                            <div class="chart-inner" id="chart-inner"><canvas id="chart"></canvas></div>
+                        </div>
+                        <svg class="scroll-caret left" id="caret-left" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+                        <svg class="scroll-caret right" id="caret-right" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                    </div>
+                </div>
+                <div class="chart-legend" id="chart-legend"></div>
+            </div>
             <div class="compare" id="compare"></div>
             <p class="note" id="note"><span id="note-text"></span><span id="stale-warning" hidden></span></p>
         </div>
@@ -237,7 +291,7 @@
         return p.year + '-' + p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute;
     }
 
-    var TICK_HOURS = { 24: 3, 72: 12, 168: 24 };
+    var TICK_HOURS = { 24: 3, 72: 12, 168: 24, 336: 24 };
     var PARTS = new Intl.DateTimeFormat('en-CA', {
         timeZone: TIME_ZONE, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
         hour: 'numeric', minute: 'numeric', second: 'numeric'
@@ -418,6 +472,74 @@
     }
 
     // --- Chart -----------------------------------------------------------------------------
+    var yAxisCanvas = document.getElementById('chart-yaxis');
+    var chartScroll = document.getElementById('chart-scroll');
+    var chartInner = document.getElementById('chart-inner');
+    var caretLeft = document.getElementById('caret-left');
+    var caretRight = document.getElementById('caret-right');
+    var legendEl = document.getElementById('chart-legend');
+    var Y_AXIS_WIDTH = 50;
+
+    /**
+     * Shows or hides the edge carets according to whether more chart lies beyond each side.
+     */
+    function updateCarets() {
+        var maxScroll = chartScroll.scrollWidth - chartScroll.clientWidth;
+        var hasOverflow = maxScroll > 2;
+        caretLeft.classList.toggle('visible', hasOverflow && chartScroll.scrollLeft > 2);
+        caretRight.classList.toggle('visible', hasOverflow && chartScroll.scrollLeft < maxScroll - 2);
+    }
+
+    /**
+     * Returns the plot width multiplier so longer windows keep the base window's hourly density.
+     *
+     * @returns {number} Width multiplier (1 when the window fits without scrolling).
+     */
+    function chartScale() {
+        // Desktop fits up to 7 d without scrolling; mobile fits up to 3 d.
+        var baseHours = MOBILE_QUERY.matches ? 72 : 168;
+        return Math.max(1, state.hours / baseHours);
+    }
+
+    /**
+     * Mirrors the chart's y-axis ticks and unit label onto a pinned canvas beside the scroller.
+     *
+     * @param {Object} chartInstance - The Chart.js instance.
+     */
+    function drawYAxis(chartInstance) {
+        var yScale = chartInstance.scales && chartInstance.scales.y;
+        if (!yScale || !chartInstance.height) { return; }
+        var dpr = window.devicePixelRatio || 1;
+        var height = chartInstance.height;
+        var targetW = Math.round(Y_AXIS_WIDTH * dpr);
+        var targetH = Math.round(height * dpr);
+        if (yAxisCanvas.width !== targetW || yAxisCanvas.height !== targetH) {
+            yAxisCanvas.width = targetW;
+            yAxisCanvas.height = targetH;
+        }
+        var ctx = yAxisCanvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, Y_AXIS_WIDTH, height);
+
+        ctx.fillStyle = '#666';
+        ctx.font = '12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.save();
+        ctx.translate(8, (yScale.top + yScale.bottom) / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText('¢/L', 0, 0);
+        ctx.restore();
+
+        // Draw each tick at the exact pixel position of its horizontal gridline.
+        ctx.textAlign = 'right';
+        yScale.ticks.forEach(function (tick) {
+            var y = yScale.getPixelForValue(tick.value);
+            if (y < yScale.top - 1 || y > yScale.bottom + 1) { return; }
+            ctx.fillText(tick.value.toFixed(0), Y_AXIS_WIDTH - 6, y);
+        });
+    }
+
     var chart = new Chart(document.getElementById('chart'), {
         type: 'line',
         data: {
@@ -427,14 +549,16 @@
                 { label: 'Lowest', borderColor: '#39C018', backgroundColor: '#39C018' }
             ].map(function (d) { return Object.assign({ data: [], pointRadius: 0, pointHoverRadius: 4, borderWidth: 2, tension: 0 }, d); })
         },
+        plugins: [{ id: 'syncYAxis', afterDraw: drawYAxis }],
         options: {
             responsive: true,
             maintainAspectRatio: false,
             animation: false,
             parsing: false,
+            layout: { padding: { top: 8, right: 8 } },
             interaction: { mode: 'index', intersect: false },
             plugins: {
-                legend: { position: 'bottom', labels: { boxWidth: 12 } },
+                legend: { display: false },
                 tooltip: {
                     callbacks: {
                         title: function (items) { return formatTime(items[0].parsed.x, true); },
@@ -455,29 +579,65 @@
                         callback: function (value) { return formatTick(value); }
                     }
                 },
-                y: { ticks: { callback: function (value) { return value.toFixed(0); } }, title: { display: true, text: '¢/L' } }
+                y: {
+                    ticks: { display: false },
+                    title: { display: false }
+                }
             }
         }
     });
 
     /**
+     * Renders clickable legend buttons outside the scroll viewport so they stay centred.
+     */
+    function buildLegend() {
+        chart.data.datasets.forEach(function (ds, i) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('aria-pressed', 'true');
+            btn.innerHTML = '<span class="swatch" style="background:' + ds.borderColor + '"></span>' + esc(ds.label);
+            btn.addEventListener('click', function () {
+                var visible = !chart.isDatasetVisible(i);
+                chart.setDatasetVisibility(i, visible);
+                btn.classList.toggle('hidden', !visible);
+                btn.setAttribute('aria-pressed', String(visible));
+                chart.update();
+            });
+            legendEl.appendChild(btn);
+        });
+    }
+
+    /**
      * Redraws the trendline for the selected region and window.
      *
      * @param {{mean: Array<?number>, min: Array<?number>, max: Array<?number>}} series - Hourly series of the region.
+     * @param {boolean} scrollToEnd - Scroll to the most recent edge when entering a scrollable window.
      */
-    function updateChart(series) {
+    function updateChart(series, scrollToEnd) {
         var first = Math.max(0, DATA.times.length - 1 - state.hours);
         var points = function (values) {
             var out = [];
             for (var i = first; i < DATA.times.length; i++) { out.push({ x: DATA.times[i], y: values[i] }); }
             return out;
         };
+        var scale = chartScale();
+        var scrollable = scale > 1;
+        var nextWidth = scrollable ? (scale * 100) + '%' : '';
+        var widthChanged = chartInner.style.width !== nextWidth;
+        chartInner.style.width = nextWidth;
         chart.data.datasets[0].data = points(series.max);
         chart.data.datasets[1].data = points(series.mean);
         chart.data.datasets[2].data = points(series.min);
         chart.options.scales.x.min = DATA.times[first];
         chart.options.scales.x.max = DATA.times[DATA.times.length - 1];
+        if (widthChanged) { chart.resize(); }
         chart.update();
+        if (scrollToEnd && scrollable) {
+            chartScroll.scrollLeft = chartScroll.scrollWidth;
+        } else if (!scrollable) {
+            chartScroll.scrollLeft = 0;
+        }
+        updateCarets();
     }
 
     // --- Statistics and comparisons --------------------------------------------------------
@@ -500,8 +660,9 @@
      * Refreshes the tiles, comparisons, chart and minimap for the current selection.
      *
      * @param {boolean} recenter - Fit the minimap to the region; true only when the region itself changed.
+     * @param {boolean} scrollToEnd - Scroll the chart to the latest edge when entering a scrollable window.
      */
-    function update(recenter) {
+    function update(recenter, scrollToEnd) {
         var region = state.region === ALL ? null : clustersById[state.region];
         var series = combine(clustersFor(state.region));
         // The axis ends at the render time, but the figures come from the latest step that has prices.
@@ -531,7 +692,7 @@
         document.getElementById('note-text').textContent =
             'Last updated ' + formatStamp(DATA.times[DATA.times.length - 1]) + ' (Montréal time). Differences compare average prices.';
 
-        updateChart(series);
+        updateChart(series, scrollToEnd);
         updateMap(recenter);
     }
 
@@ -546,7 +707,7 @@
         if (!button) { return; }
         state.hours = parseInt(button.dataset.hours, 10);
         Array.prototype.forEach.call(this.children, function (b) { b.classList.toggle('active', b === button); });
-        update();
+        update(false, true);
     });
 
     var panel = document.getElementById('panel');
@@ -556,10 +717,12 @@
         document.getElementById('app').classList.toggle('sheet-open', open);
         handle.setAttribute('aria-expanded', open);
         // The chart is measured while the sheet slides, so resize it once the transition ends.
-        setTimeout(function () { chart.resize(); }, 300);
+        setTimeout(function () { chart.resize(); updateCarets(); }, 300);
     });
 
-    window.addEventListener('resize', function () { map.invalidateSize(); });
+    chartScroll.addEventListener('scroll', updateCarets, { passive: true });
+    MOBILE_QUERY.addEventListener('change', function () { update(false, true); });
+    window.addEventListener('resize', function () { map.invalidateSize(); updateCarets(); });
 
     /**
      * Saves the current stats view before an automatic refresh so the user lands on the same region and window.
@@ -610,6 +773,7 @@
 
     buildSelector();
     restoreState();
+    buildLegend();
     buildColorbar(document.getElementById('map'), DATA.gas_type, DATA.colors.index, DATA.colors.colors);
     update(true);
     locateUser();
