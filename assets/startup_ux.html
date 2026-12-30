@@ -214,10 +214,17 @@
             document.cookie = "skip_location_prompt=true;expires=" + d.toUTCString() + ";path=/";
         }
 
+        function notifyStartupDone() {
+            if (window.appStartupDone) return;
+            window.appStartupDone = true;
+            window.dispatchEvent(new Event('app:startup-done'));
+        }
+
         function removeOverlay() {
             startupOverlay.style.opacity = '0';
             setTimeout(function () {
                 startupOverlay.style.display = 'none';
+                notifyStartupDone();
             }, 500);
         }
 
@@ -248,6 +255,7 @@
         window.addEventListener("load", function () {
             if (isPaginationNav) {
                 startupOverlay.style.display = 'none';
+                notifyStartupDone();
                 if (navigator.permissions && navigator.permissions.query) {
                     navigator.permissions.query({ name: 'geolocation' }).then(function (result) {
                         if (result.state === 'granted' && window.appLocateUser) {

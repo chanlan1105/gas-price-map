@@ -194,6 +194,7 @@ class BaseMapRenderer:
             <a href="https://regieessencequebec.ca/" target="_blank" rel="noopener">
                 regieessencequebec.ca
             </a>
+            <span id="stale-warning" hidden></span>
         </div>
         """
         self.inter_map.get_root().html.add_child(folium.Element(info_html))
@@ -483,6 +484,14 @@ class MapRenderer(BaseMapRenderer):
         js_content = js_path.read_text(encoding="utf-8").replace("__BUILT_AT_MS__", str(self.built_at_ms))
         self.inter_map.get_root().html.add_child(folium.Element(js_content))
 
+    def _add_stale_warning_js(self) -> None:
+        """
+        Injects stale-data warning UI for the info pill and initial-load modal dialog.
+        """
+        js_path = Path(__file__).parent.parent / "assets" / "stale_warning.html"
+        js_content = js_path.read_text(encoding="utf-8").replace("__BUILT_AT_MS__", str(self.built_at_ms))
+        self.inter_map.get_root().html.add_child(folium.Element(js_content))
+
     def _add_geolocation_js(self):
         """
         Add geolocation and recenter FAB JS/HTML.
@@ -611,6 +620,7 @@ class MapRenderer(BaseMapRenderer):
         self._add_verbose_marker_js()
         self._add_auto_refresh_js()
         self._add_geolocation_js()
+        self._add_stale_warning_js()
         self._add_footer()
 
         output_path = self._save()

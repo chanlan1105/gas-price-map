@@ -133,7 +133,7 @@
             </div>
             <div class="chart-box"><canvas id="chart"></canvas></div>
             <div class="compare" id="compare"></div>
-            <p class="note" id="note"></p>
+            <p class="note" id="note"><span id="note-text"></span><span id="stale-warning" hidden></span></p>
         </div>
     </div>
 
@@ -528,7 +528,7 @@
             }
         }
         document.getElementById('compare').innerHTML = html;
-        document.getElementById('note').textContent =
+        document.getElementById('note-text').textContent =
             'Last updated ' + formatStamp(DATA.times[DATA.times.length - 1]) + ' (Montréal time). Differences compare average prices.';
 
         updateChart(series);
@@ -616,5 +616,6 @@
 }());
 </script>
 <!--AUTO_REFRESH-->
+<!--STALE_WARNING-->
 </body>
 </html>

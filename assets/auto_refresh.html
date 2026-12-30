@@ -62,6 +62,7 @@
             if (typeof window.appBeforeRefresh === 'function') {
                 hash = window.appBeforeRefresh() || '';
             }
+            window.appAutoReloading = true;
             window.location.replace(location.pathname + '?_v=' + remoteBuiltAt + hash);
         } catch (ignore) {
             // Network errors (e.g., offline mobile wake-up) are retried on the next visibility event.
@@ -78,6 +79,6 @@
     });
 
     // Catch the case where the browser opened a stale HTTP-cached HTML file directly.
-    checkForUpdate(true);
+    window.appInitialUpdateCheck = checkForUpdate(true);
 }());
 </script>

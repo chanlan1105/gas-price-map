@@ -1,0 +1,431 @@
+<style>
+    #stale-data-dialog,
+    #stale-data-dialog * {
+        box-sizing: border-box;
+    }
+
+    #stale-data-dialog {
+        width: min(90vw, 380px);
+        margin: auto;
+        padding: 24px;
+        border: 1px solid rgba(255, 255, 255, 0.65);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        font-family: sans-serif;
+        font-size: 14px;
+        font-weight: 400;
+        line-height: 1.5;
+        color: #333333;
+        text-align: left;
+        opacity: 0;
+        transition-property: opacity, transform, display, overlay;
+        transition-duration: 0.28s;
+        transition-timing-function: ease-out;
+        /* Keep allow-discrete outside the shorthand so older browsers still animate opacity/transform. */
+        transition-behavior: allow-discrete;
+    }
+
+    #stale-data-dialog:modal {
+        overscroll-behavior: contain;
+    }
+
+    #stale-data-dialog::backdrop {
+        background-color: rgba(0, 0, 0, 0);
+        backdrop-filter: blur(0px);
+        -webkit-backdrop-filter: blur(0px);
+        /* ::backdrop defaults to overflow: visible, which ignores overscroll-behavior. */
+        overflow: hidden;
+        overscroll-behavior: contain;
+        transition-property: background-color, backdrop-filter, display, overlay;
+        transition-duration: 0.28s;
+        transition-timing-function: ease-out;
+        transition-behavior: allow-discrete;
+    }
+
+    #stale-data-dialog[open]:where(:not([data-closing])) {
+        opacity: 1;
+
+        @starting-style {
+            opacity: 0;
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            transform: translateY(0) scale(1);
+
+            @starting-style {
+                transform: translateY(10px) scale(0.96);
+            }
+        }
+
+        &::backdrop {
+            background-color: rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+
+            @starting-style {
+                background-color: rgba(0, 0, 0, 0);
+                backdrop-filter: blur(0px);
+                -webkit-backdrop-filter: blur(0px);
+            }
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        #stale-data-dialog {
+            transform: translateY(10px) scale(0.96);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        #stale-data-dialog,
+        #stale-data-dialog::backdrop {
+            transition-duration: 0.1s;
+        }
+    }
+
+    #stale-data-dialog h1 {
+        margin: 0 0 10px 0;
+        padding: 0;
+        font-family: inherit;
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.3;
+        color: #222222;
+    }
+
+    #stale-data-dialog p {
+        margin: 0 0 12px 0;
+        padding: 0;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 400;
+        line-height: 1.5;
+        color: #444444;
+    }
+
+    #stale-data-dialog p:last-of-type {
+        margin-bottom: 20px;
+    }
+
+    .stale-dialog-actions {
+        display: flex;
+        flex-direction: row;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .stale-btn-refresh {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 10px 18px;
+        border: none;
+        border-radius: 8px;
+        background-color: #007aff;
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1;
+        cursor: pointer;
+        transition: background-color 0.2s, box-shadow 0.2s;
+    }
+
+    .stale-btn-refresh:hover {
+        background-color: #005bb5;
+    }
+
+    .stale-btn-refresh:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.35);
+    }
+
+    .stale-btn-ignore {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 40px;
+        padding: 10px 12px;
+        border: none;
+        border-radius: 8px;
+        background: none;
+        color: #007aff;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 1;
+        cursor: pointer;
+        text-decoration: none;
+    }
+
+    .stale-btn-ignore:hover {
+        text-decoration: underline;
+    }
+
+    .stale-btn-ignore:focus-visible {
+        outline: 2px solid #007aff;
+        outline-offset: 2px;
+    }
+</style>
+
+<dialog id="stale-data-dialog" closedby="any" aria-labelledby="stale-dialog-title">
+    <h1 id="stale-dialog-title">Data is out of date</h1>
+    <p id="stale-dialog-age"></p>
+    <p>Try refreshing the page. If this issue persists, the device that builds and uploads this page is likely offline.</p>
+    <div class="stale-dialog-actions">
+        <button type="button" id="stale-ignore-btn" class="stale-btn-ignore">Ignore</button>
+        <button type="button" id="stale-refresh-btn" class="stale-btn-refresh" autofocus>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+            </svg>
+            Refresh
+        </button>
+    </div>
+</dialog>
+
+<script>
+    (function () {
+        "use strict";
+
+        var BUILT_AT_MS = __BUILT_AT_MS__;
+        var HOUR_MS = 60 * 60 * 1000;
+        var DAY_MS = 24 * HOUR_MS;
+        var STALE_THRESHOLD_MS = 2 * HOUR_MS;
+        var DISMISS_KEY = "essence_stale_dismissed";
+        var supportsDisplayTransition;
+
+        /**
+         * Formats an elapsed duration greater than two hours as a whole-unit relative phrase.
+         *
+         * @param {number} elapsedMs - Elapsed time in milliseconds since the page was built.
+         * @returns {string} Phrase such as "over 3 hours" or "over 1 day".
+         */
+        function formatAge(elapsedMs) {
+            if (elapsedMs >= DAY_MS) {
+                var days = Math.floor(elapsedMs / DAY_MS);
+                return "over " + days + (days === 1 ? " day" : " days");
+            }
+            var hours = Math.floor(elapsedMs / HOUR_MS);
+            return "over " + hours + " hours";
+        }
+
+        /**
+         * Checks whether the stale modal was already dismissed for this exact build in the current session.
+         *
+         * @returns {boolean} True when dismissed for `BUILT_AT_MS`.
+         */
+        function isDismissed() {
+            try {
+                return sessionStorage.getItem(DISMISS_KEY) === String(BUILT_AT_MS);
+            } catch (ignore) {
+                return false;
+            }
+        }
+
+        /**
+         * Remembers that the user dismissed the stale modal for this build during the current session.
+         *
+         * @returns {void}
+         */
+        function markDismissed() {
+            try {
+                sessionStorage.setItem(DISMISS_KEY, String(BUILT_AT_MS));
+            } catch (ignore) {
+                // Storage may be disabled in private browsing.
+            }
+        }
+
+        /**
+         * Renders the stale warning line inside the info pill or stats note element.
+         *
+         * @param {string} agePhrase - Relative age phrase returned by `formatAge`.
+         * @returns {void}
+         */
+        function showInlineWarning(agePhrase) {
+            var warningEl = document.getElementById("stale-warning");
+            if (!warningEl) {
+                return;
+            }
+            warningEl.textContent = "";
+            warningEl.appendChild(document.createElement("br"));
+            warningEl.appendChild(document.createTextNode("⚠️ Data last updated " + agePhrase + " ago"));
+            warningEl.hidden = false;
+        }
+
+        /**
+         * Probes whether the browser genuinely animates `display` transitions rather than merely parsing `allow-discrete`.
+         *
+         * @returns {boolean} True when discrete display transitions are supported.
+         */
+        function canTransitionDisplay() {
+            if (supportsDisplayTransition !== undefined) {
+                return supportsDisplayTransition;
+            }
+            var hasSupports = window.CSS && typeof window.CSS.supports === "function";
+            if (!hasSupports || !window.CSS.supports("transition-behavior", "allow-discrete") || !document.body) {
+                return false;
+            }
+            var probe = document.createElement("div");
+            // The shorthand is intentional: browsers that reject allow-discrete drop it and report display: none immediately.
+            probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
+            document.body.appendChild(probe);
+            window.getComputedStyle(probe).display;
+            probe.style.display = "none";
+            supportsDisplayTransition = window.getComputedStyle(probe).display === "block";
+            probe.remove();
+            return supportsDisplayTransition;
+        }
+
+        /**
+         * Reports whether native top-layer exit transitions work without a JavaScript closing state.
+         *
+         * @returns {boolean} True when both `overlay` and discrete `display` transitions work.
+         */
+        function supportsTopLayerExit() {
+            var hasSupports = window.CSS && typeof window.CSS.supports === "function";
+            return Boolean(hasSupports && window.CSS.supports("overlay", "auto") && canTransitionDisplay());
+        }
+
+        /**
+         * Closes the modal dialog, delaying `dialog.close()` in browsers that lack native top-layer exit transitions.
+         *
+         * @param {HTMLDialogElement} dialog - Modal dialog element to close.
+         * @returns {Promise<void>} Resolves once the dialog has been closed.
+         */
+        async function closeDialog(dialog) {
+            if (!dialog.open) {
+                return;
+            }
+            if (!supportsTopLayerExit()) {
+                dialog.setAttribute("data-closing", "");
+                var animations = typeof dialog.getAnimations === "function" ? dialog.getAnimations({ subtree: true }) : [];
+                if (animations.length > 0) {
+                    await Promise.race([
+                        Promise.allSettled(animations.map(function (a) { return a.finished; })),
+                        new Promise(function (resolve) { setTimeout(resolve, 2000); })
+                    ]);
+                }
+                if (!dialog.hasAttribute("data-closing")) {
+                    return;
+                }
+                dialog.removeAttribute("data-closing");
+            }
+            dialog.close();
+        }
+
+        /**
+         * Waits until the startup splash overlay finishes hiding, or resolves immediately when no splash exists.
+         *
+         * @returns {Promise<void>} Resolves once the page UI is ready for the modal.
+         */
+        function waitForStartup() {
+            if (!document.getElementById("startup-overlay") || window.appStartupDone) {
+                return Promise.resolve();
+            }
+            return new Promise(function (resolve) {
+                window.addEventListener("app:startup-done", function () { resolve(); }, { once: true });
+            });
+        }
+
+        /**
+         * Checks whether a pointer event occurred outside the dialog's visible border box.
+         *
+         * @param {PointerEvent} event - Pointer event on the dialog element.
+         * @param {HTMLDialogElement} dialog - Dialog element to test against.
+         * @returns {boolean} True when the pointer is outside the dialog box.
+         */
+        function isOutsideDialog(event, dialog) {
+            var rect = dialog.getBoundingClientRect();
+            return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+        }
+
+        /* --- Initial inline check --------------------------------------------------------- */
+        var elapsedMs = Date.now() - BUILT_AT_MS;
+        if (elapsedMs <= STALE_THRESHOLD_MS) {
+            return;
+        }
+
+        var agePhrase = formatAge(elapsedMs);
+        showInlineWarning(agePhrase);
+
+        var dialog = document.getElementById("stale-data-dialog");
+        var ageEl = document.getElementById("stale-dialog-age");
+        var refreshBtn = document.getElementById("stale-refresh-btn");
+        var ignoreBtn = document.getElementById("stale-ignore-btn");
+        if (!dialog || !ageEl || !refreshBtn || !ignoreBtn) {
+            return;
+        }
+
+        /* --- Dialog controls and fallbacks ------------------------------------------------ */
+        ageEl.textContent = "The gas prices shown were last updated " + agePhrase + " ago.";
+
+        refreshBtn.addEventListener("click", function () {
+            try {
+                sessionStorage.removeItem(DISMISS_KEY);
+            } catch (ignore) {
+                // Storage may be disabled in private browsing.
+            }
+            var hash = typeof window.appBeforeRefresh === "function" ? window.appBeforeRefresh() || "" : "";
+            if (hash) {
+                history.replaceState(null, "", location.pathname + location.search + hash);
+            }
+            window.location.reload();
+        });
+
+        ignoreBtn.addEventListener("click", function () {
+            markDismissed();
+            closeDialog(dialog);
+        });
+
+        // Route Esc / close requests through closeDialog so exit animations run in Firefox and Safari too.
+        dialog.addEventListener("cancel", function (event) {
+            event.preventDefault();
+            markDismissed();
+            closeDialog(dialog);
+        });
+
+        // Fallback light-dismiss for browsers without native closedby support (Safari).
+        if (!("closedBy" in HTMLDialogElement.prototype)) {
+            var pressedOutside = false;
+            dialog.addEventListener("pointerdown", function (event) {
+                pressedOutside = isOutsideDialog(event, dialog);
+            });
+            dialog.addEventListener("pointerup", function (event) {
+                if (pressedOutside && isOutsideDialog(event, dialog)) {
+                    markDismissed();
+                    closeDialog(dialog);
+                }
+            });
+        } else {
+            // When closedby="any" triggers a native backdrop click, persist the dismissal as well.
+            dialog.addEventListener("close", function () {
+                markDismissed();
+            });
+        }
+
+        /* --- Deferred modal display ------------------------------------------------------- */
+        Promise.all([waitForStartup(), Promise.resolve(window.appInitialUpdateCheck)]).then(function () {
+            if (window.appAutoReloading || isDismissed()) {
+                return;
+            }
+            var currentElapsedMs = Date.now() - BUILT_AT_MS;
+            if (currentElapsedMs <= STALE_THRESHOLD_MS) {
+                return;
+            }
+            var updatedAgePhrase = formatAge(currentElapsedMs);
+            showInlineWarning(updatedAgePhrase);
+            ageEl.textContent = "The gas prices shown were last updated " + updatedAgePhrase + " ago.";
+            if (typeof dialog.showModal === "function" && !dialog.open) {
+                dialog.showModal();
+            }
+        });
+    }());
+</script>

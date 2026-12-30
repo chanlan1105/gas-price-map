@@ -29,6 +29,8 @@ COLORBAR_PLACEHOLDER: str = "<!--COLORBAR-->"
 NAVBAR_PLACEHOLDER: str = "<!--NAVBAR-->"
 AUTO_REFRESH_PATH: Path = Path(__file__).parent.parent / "assets" / "auto_refresh.html"
 AUTO_REFRESH_PLACEHOLDER: str = "<!--AUTO_REFRESH-->"
+STALE_WARNING_PATH: Path = Path(__file__).parent.parent / "assets" / "stale_warning.html"
+STALE_WARNING_PLACEHOLDER: str = "<!--STALE_WARNING-->"
 
 
 def _json_list(values: np.ndarray, digits: int = 2) -> list[float | None]:
@@ -189,11 +191,13 @@ def render_stats_page(data: dict, output_dir: Path = Path("build"), built_at_ms:
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).replace("</", "<\\/")
     colorbar = COLORBAR_PATH.read_text(encoding="utf-8")
     auto_refresh = AUTO_REFRESH_PATH.read_text(encoding="utf-8").replace("__BUILT_AT_MS__", str(built_at_ms))
+    stale_warning = STALE_WARNING_PATH.read_text(encoding="utf-8").replace("__BUILT_AT_MS__", str(built_at_ms))
     page = (
         TEMPLATE_PATH.read_text(encoding="utf-8")
         .replace(COLORBAR_PLACEHOLDER, colorbar)
         .replace(NAVBAR_PLACEHOLDER, render_navbar("stats"))
         .replace(AUTO_REFRESH_PLACEHOLDER, auto_refresh)
+        .replace(STALE_WARNING_PLACEHOLDER, stale_warning)
         .replace(DATA_PLACEHOLDER, payload)
     )
     output_dir.mkdir(parents=True, exist_ok=True)
