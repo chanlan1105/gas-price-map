@@ -20,7 +20,7 @@ import pandas as pd
 
 GAS_TYPES: tuple[str, ...] = ("Régulier", "Super", "Diesel")
 DEFAULT_DB_PATH: Path = Path(__file__).parent.parent / "data" / "history.sqlite"
-KEEP_DAYS: int = 10  # The charts need 3-7 days; the rest is slack for re-clustering.
+KEEP_DAYS: int = 18  # The charts need up to 14 days; the rest is slack for re-clustering.
 KEEP_BACKUPS: int = 7
 SCHEMA_VERSION: int = 2
 
@@ -429,7 +429,7 @@ def prune(conn: sqlite3.Connection, keep_days: int = KEEP_DAYS, now: datetime | 
     ----------
     conn : sqlite3.Connection
         Connection from `connect`.
-    keep_days : int, default=10
+    keep_days : int, default=18
         Retention window in days.
     now : datetime, optional
         Reference time. Defaults to the current time.
