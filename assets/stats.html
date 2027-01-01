@@ -31,7 +31,77 @@
     #map { grid-area: map; height: 100%; min-height: 0; background: #e8e8e8; isolation: isolate; }
 
     h1 { font-size: 18px; margin: 8px 0 12px; }
-    .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+    .range-card {
+        background: #fff; border-radius: 10px; padding: 12px 14px 10px;
+        box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px;
+    }
+    .range-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+    .range-title { font-size: 12px; color: #666; }
+    .station-count { font-size: 12px; color: #666; font-variant-numeric: tabular-nums; }
+    .mean-pin-row { position: relative; height: 44px; margin: 0 6px; }
+    .mean-pin {
+        position: absolute; bottom: 6px;
+        /* Clamp the callout centre so extreme skew never clips the price past the card edge. */
+        left: clamp(38px, var(--mean-pct, 50%), calc(100% - 38px));
+        transform: translateX(-50%);
+        display: flex; flex-direction: column; align-items: center; white-space: nowrap;
+    }
+    .mean-pin .value {
+        font-size: 20px; font-weight: 700; line-height: 1.1; color: #0062cc;
+        font-variant-numeric: tabular-nums;
+    }
+    .mean-pin .unit { font-size: 12px; font-weight: 400; color: #555; }
+    .mean-pin .sub { font-size: 11px; color: #666; line-height: 1.2; }
+    .mean-caret {
+        position: absolute; bottom: 0; left: var(--mean-pct, 50%); transform: translateX(-50%);
+        width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent;
+        border-top: 5px solid #007aff;
+    }
+    .range-track-wrap { position: relative; height: 18px; margin: 0 6px; display: flex; align-items: center; }
+    .range-track {
+        position: relative; width: 100%; height: 8px; border-radius: 999px;
+        background: #d8dee6;
+    }
+    .range-dot {
+        position: absolute; top: 50%; transform: translate(-50%, -50%);
+        border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.22);
+    }
+    .range-dot.min { left: 0; width: 12px; height: 12px; background: #39C018; }
+    .range-dot.max { left: 100%; width: 12px; height: 12px; background: #D47318; }
+    .range-dot.mean { left: var(--mean-pct, 50%); width: 16px; height: 16px; background: #007aff; z-index: 1; }
+    .range-ends { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-top: 2px; }
+    .range-end { display: flex; flex-direction: column; }
+    .range-end.max { text-align: right; }
+    .range-end .value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+    .range-end.min .value { color: #1e7e16; }
+    .range-end.max .value { color: #a35208; }
+    .range-end .unit { font-size: 11px; font-weight: 400; color: #666; }
+    .range-end .sub { font-size: 11px; color: #666; line-height: 1.2; }
+    .range-card.is-flat .range-dot.min,
+    .range-card.is-flat .range-dot.max,
+    .range-card.is-flat .range-ends { display: none; }
+    .range-card.is-empty .range-track { background: #e0e0e0; }
+    .range-card.is-empty .range-dot,
+    .range-card.is-empty .mean-caret { display: none; }
+    .range-card.is-empty .mean-pin .value { color: #666; }
+    .period-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+    .period-stats[hidden] { display: none; }
+    .period-card {
+        background: #fff; border-radius: 10px; padding: 10px 12px;
+        box-shadow: 0 1px 3px rgba(0,0,0,.08); min-width: 0;
+    }
+    .period-card .label { font-size: 12px; color: #666; }
+    .period-value {
+        display: flex; align-items: center; gap: 6px; margin-top: 2px;
+        font-size: 16px; font-weight: 600; color: #222; font-variant-numeric: tabular-nums;
+    }
+    #p-low { display: block; }
+    .period-value .trend-icon { flex: none; width: 18px; height: 18px; }
+    .period-value .unit { font-size: 12px; font-weight: 400; color: #666; }
+    .period-value.up { color: #c0392b; }
+    .period-value.down { color: #1e8e3e; }
+    .period-value.steady { color: #555; }
+    .period-sub { font-size: 11px; color: #666; margin-top: 2px; font-variant-numeric: tabular-nums; }
     .tile { background: #fff; border-radius: 10px; padding: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
     .tile .label { font-size: 12px; color: #666; }
     .tile .value { font-size: 20px; font-weight: 600; margin-top: 2px; }
@@ -145,7 +215,9 @@
         .handle .chev { flex: none; transition: transform .25s; }
         .panel.open .handle .chev { transform: rotate(180deg); }
         h1 { display: none; }
-        .tiles { grid-template-columns: repeat(2, 1fr); }
+        .range-card { padding: 10px 12px 8px; margin-bottom: 10px; }
+        .period-card { padding: 8px 10px; }
+        .period-value { font-size: 14px; gap: 4px; }
     }
 </style>
 </head>
@@ -161,17 +233,53 @@
         </button>
         <div id="panel-body">
             <h1 id="title"></h1>
-            <div class="tiles">
-                <div class="tile"><div class="label">Mean</div><div class="value" id="t-mean">&ndash;</div></div>
-                <div class="tile"><div class="label">Lowest</div><div class="value" id="t-min">&ndash;</div></div>
-                <div class="tile"><div class="label">Highest</div><div class="value" id="t-max">&ndash;</div></div>
-                <div class="tile"><div class="label">Stations</div><div class="value" id="t-n">&ndash;</div></div>
+            <div class="range-card is-empty" id="range-card">
+                <div class="range-head">
+                    <span class="range-title">Current price</span>
+                    <span class="station-count" id="t-n">&ndash;</span>
+                </div>
+                <div class="mean-pin-row">
+                    <div class="mean-pin">
+                        <div class="value" id="t-mean">&ndash;</div>
+                        <div class="sub" id="t-mean-sub">Mean</div>
+                    </div>
+                    <div class="mean-caret" aria-hidden="true"></div>
+                </div>
+                <div class="range-track-wrap">
+                    <div class="range-track" id="range-track" role="img" aria-label="Current price range unavailable">
+                        <span class="range-dot min" aria-hidden="true"></span>
+                        <span class="range-dot mean" aria-hidden="true"></span>
+                        <span class="range-dot max" aria-hidden="true"></span>
+                    </div>
+                </div>
+                <div class="range-ends">
+                    <div class="range-end min">
+                        <div class="value" id="t-min">&ndash;</div>
+                        <div class="sub">Lowest</div>
+                    </div>
+                    <div class="range-end max">
+                        <div class="value" id="t-max">&ndash;</div>
+                        <div class="sub">Highest</div>
+                    </div>
+                </div>
             </div>
             <div class="toggle" id="toggle">
                 <button type="button" data-hours="24" class="active">24 h</button>
                 <button type="button" data-hours="72">3 d</button>
                 <button type="button" data-hours="168">7 d</button>
                 <button type="button" data-hours="336">14 d</button>
+            </div>
+            <div class="period-stats" id="period-stats" hidden>
+                <div class="period-card">
+                    <div class="label" id="p-trend-label">Trend</div>
+                    <div class="period-value steady" id="p-trend">&ndash;</div>
+                    <div class="period-sub" id="p-trend-sub"></div>
+                </div>
+                <div class="period-card">
+                    <div class="label" id="p-low-label">Lowest</div>
+                    <div class="period-value" id="p-low">&ndash;</div>
+                    <div class="period-sub" id="p-low-sub"></div>
+                </div>
             </div>
             <div class="chart-box">
                 <div class="chart-row">
@@ -641,6 +749,249 @@
     }
 
     // --- Statistics and comparisons --------------------------------------------------------
+    var PERIOD_STATS_MIN_HOURS = 72;
+    var ROLLING_WINDOW_HOURS = 24;
+    var ROLLING_MIN_SAMPLES = 12;
+    var TREND_FLAT_RATE = 0.4; // ¢/day threshold between steady and rising/falling.
+    var TREND_SHARP_RATE = 1.5; // ¢/day threshold for sharp rises or drops.
+    var REVERSAL_MIN_SWING = 1.5; // ¢ distance an interior peak/trough must sit from both endpoints.
+    var WINDOW_LABELS = { 24: '24 h', 72: '3 d', 168: '7 d', 336: '14 d' };
+
+    /**
+     * Formats a signed cent difference with an explicit typographic minus sign.
+     *
+     * @param {number} diff - Difference in cents per litre.
+     * @returns {string} Signed value rounded to one decimal, or "0.0" within rounding tolerance.
+     */
+    function formatSigned(diff) {
+        if (Math.abs(diff) < 0.05) { return '0.0'; }
+        return (diff > 0 ? '+' : '−') + Math.abs(diff).toFixed(1);
+    }
+
+    /**
+     * Smooths an hourly price series with a trailing rolling mean to cancel the daily midnight jump cycle.
+     *
+     * @param {Array<?number>} values - Hourly prices.
+     * @param {number} windowHours - Number of trailing hours to average.
+     * @returns {Array<?number>} Rolling mean at each index, or null when fewer than `ROLLING_MIN_SAMPLES` exist.
+     */
+    function rollingMean(values, windowHours) {
+        var out = [];
+        for (var i = 0; i < values.length; i++) {
+            var start = Math.max(0, i - windowHours + 1);
+            var sum = 0, count = 0;
+            for (var j = start; j <= i; j++) {
+                if (values[j] !== null && values[j] !== undefined) {
+                    sum += values[j];
+                    count++;
+                }
+            }
+            out.push(count >= ROLLING_MIN_SAMPLES ? sum / count : null);
+        }
+        return out;
+    }
+
+    /**
+     * Computes the underlying price trend across a window of at least 3 days using deseasonalized OLS slope.
+     *
+     * @param {{mean: Array<?number>}} series - Hourly region series.
+     * @param {number} first - Start index of the selected window.
+     * @param {number} last - Latest valid index in the series.
+     * @returns {?{key: string, label: string, cls: string, delta: number, reversal: string}} Trend summary, or null if insufficient data.
+     */
+    function computeTrend(series, first, last) {
+        var smoothed = rollingMean(series.mean, ROLLING_WINDOW_HOURS);
+        var xs = [], ys = [];
+        for (var i = first; i <= last; i++) {
+            if (smoothed[i] !== null) {
+                xs.push((i - first) / 24);
+                ys.push(smoothed[i]);
+            }
+        }
+        if (ys.length < 2) { return null; }
+
+        /* --- Ordinary least squares slope in ¢/day ------------------------------------- */
+        var n = ys.length;
+        var sumX = 0, sumY = 0;
+        for (var k = 0; k < n; k++) { sumX += xs[k]; sumY += ys[k]; }
+        var meanX = sumX / n, meanY = sumY / n;
+        var num = 0, den = 0;
+        for (var m = 0; m < n; m++) {
+            var dx = xs[m] - meanX;
+            num += dx * (ys[m] - meanY);
+            den += dx * dx;
+        }
+        var rate = den > 0 ? num / den : 0;
+        var delta = ys[n - 1] - ys[0];
+
+        /* --- Map slope to the five trend categories ------------------------------------ */
+        var key = 'steady', label = 'Steady', cls = 'steady';
+        if (rate >= TREND_SHARP_RATE) {
+            key = 'rise-sharp'; label = 'Rising sharply'; cls = 'up';
+        } else if (rate >= TREND_FLAT_RATE) {
+            key = 'rise'; label = 'Rising'; cls = 'up';
+        } else if (rate <= -TREND_SHARP_RATE) {
+            key = 'fall-sharp'; label = 'Falling sharply'; cls = 'down';
+        } else if (rate <= -TREND_FLAT_RATE) {
+            key = 'fall'; label = 'Falling'; cls = 'down';
+        }
+
+        /* --- Flag meaningful interior reversals (V- or Λ-shaped moves) ----------------- */
+        var minIdx = 0, maxIdx = 0;
+        for (var p = 1; p < n; p++) {
+            if (ys[p] < ys[minIdx]) { minIdx = p; }
+            if (ys[p] > ys[maxIdx]) { maxIdx = p; }
+        }
+        var dipSwing = minIdx > 0 && minIdx < n - 1 ? Math.min(ys[0] - ys[minIdx], ys[n - 1] - ys[minIdx]) : 0;
+        var peakSwing = maxIdx > 0 && maxIdx < n - 1 ? Math.min(ys[maxIdx] - ys[0], ys[maxIdx] - ys[n - 1]) : 0;
+        var reversal = '';
+        if (dipSwing >= REVERSAL_MIN_SWING && dipSwing >= peakSwing) {
+            reversal = 'dipped, then rebounded';
+        } else if (peakSwing >= REVERSAL_MIN_SWING) {
+            reversal = 'rose, then fell';
+        }
+
+        return { key: key, label: label, cls: cls, delta: delta, reversal: reversal };
+    }
+
+    /**
+     * Returns an inline decorative SVG arrow matching a trend category.
+     *
+     * @param {string} key - Trend category key (`rise-sharp`, `rise`, `steady`, `fall`, `fall-sharp`).
+     * @returns {string} SVG markup.
+     */
+    function trendArrowSvg(key) {
+        var paths = {
+            'rise-sharp': '<path d="M4 19l5-5 4 3 7-11"/><path d="M14 6h6v6"/>',
+            'rise': '<path d="M5 17L19 7"/><path d="M11 7h8v8"/>',
+            'steady': '<path d="M4 12h16"/><path d="M14 6l6 6-6 6"/>',
+            'fall': '<path d="M5 7l14 10"/><path d="M19 9v8h-8"/>',
+            'fall-sharp': '<path d="M4 5l5 5 4-3 7 11"/><path d="M14 18h6v-6"/>'
+        };
+        return '<svg class="trend-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+            'stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            (paths[key] || paths.steady) + '</svg>';
+    }
+
+    /**
+     * Finds the lowest hourly station price observed within a window, preferring the most recent tie.
+     *
+     * @param {{min: Array<?number>}} series - Hourly region series.
+     * @param {number} first - Start index of the selected window.
+     * @param {number} last - Latest valid index in the series.
+     * @returns {?{value: number, time: number, isCurrent: boolean}} Lowest price record, or null if unavailable.
+     */
+    function periodLow(series, first, last) {
+        var bestVal = null, bestIdx = -1;
+        for (var i = first; i <= last; i++) {
+            var v = series.min[i];
+            if (v === null || v === undefined) { continue; }
+            if (bestVal === null || v <= bestVal) {
+                bestVal = v;
+                bestIdx = i;
+            }
+        }
+        if (bestIdx < 0) { return null; }
+        var currentMin = series.min[last];
+        return {
+            value: bestVal,
+            time: DATA.times[bestIdx],
+            isCurrent: currentMin !== null && currentMin !== undefined && bestVal >= currentMin - 1e-6
+        };
+    }
+
+    /**
+     * Updates the current-price range bar and its accessible description.
+     *
+     * @param {?number} min - Lowest current station price.
+     * @param {?number} mean - Mean current station price.
+     * @param {?number} max - Highest current station price.
+     * @param {number} count - Number of priced stations.
+     */
+    function updateRangeBar(min, mean, max, count) {
+        var card = document.getElementById('range-card');
+        var track = document.getElementById('range-track');
+        var meanEl = document.getElementById('t-mean');
+        var meanSub = document.getElementById('t-mean-sub');
+        var minEl = document.getElementById('t-min');
+        var maxEl = document.getElementById('t-max');
+        var countEl = document.getElementById('t-n');
+
+        countEl.textContent = count + (count === 1 ? ' station' : ' stations');
+        if (!count || mean === null || min === null || max === null) {
+            card.classList.add('is-empty');
+            card.classList.remove('is-flat');
+            card.style.setProperty('--mean-pct', '50%');
+            meanEl.textContent = '–';
+            meanSub.textContent = 'Mean';
+            minEl.textContent = '–';
+            maxEl.textContent = '–';
+            track.setAttribute('aria-label', 'Current price range unavailable');
+            return;
+        }
+
+        card.classList.remove('is-empty');
+        var span = max - min;
+        var flat = span < 1e-6;
+        card.classList.toggle('is-flat', flat);
+        var pct = flat ? 50 : Math.max(0, Math.min(100, (mean - min) / span * 100));
+        card.style.setProperty('--mean-pct', pct.toFixed(2) + '%');
+
+        meanEl.innerHTML = fmt(mean) + '<span class="unit">¢</span>';
+        meanSub.textContent = flat ? 'All stations equal' : 'Mean';
+        minEl.innerHTML = fmt(min) + '<span class="unit">¢</span>';
+        maxEl.innerHTML = fmt(max) + '<span class="unit">¢</span>';
+        track.setAttribute('aria-label', flat
+            ? 'All ' + count + ' stations at ' + fmt(mean) + ' cents per litre'
+            : 'Current prices from ' + fmt(min) + ' to ' + fmt(max) + ' cents per litre, mean ' + fmt(mean) + ' cents');
+    }
+
+    /**
+     * Updates or hides the period summary strip (shown only for windows of 3 days or longer).
+     *
+     * @param {{mean: Array<?number>, min: Array<?number>}} series - Hourly region series.
+     * @param {number} first - Start index of the selected window.
+     * @param {number} last - Latest valid index in the series.
+     */
+    function updatePeriodStats(series, first, last) {
+        var wrap = document.getElementById('period-stats');
+        var visible = state.hours >= PERIOD_STATS_MIN_HOURS;
+        wrap.hidden = !visible;
+        if (!visible) { return; }
+
+        var winLabel = WINDOW_LABELS[state.hours] || (state.hours + ' h');
+        document.getElementById('p-trend-label').textContent = 'Trend (' + winLabel + ')';
+        document.getElementById('p-low-label').textContent = 'Lowest in ' + winLabel;
+
+        var trend = computeTrend(series, first, last);
+        var trendEl = document.getElementById('p-trend');
+        var trendSub = document.getElementById('p-trend-sub');
+        if (trend) {
+            trendEl.className = 'period-value ' + trend.cls;
+            trendEl.innerHTML = trendArrowSvg(trend.key) + '<span>' + esc(trend.label) + '</span>';
+            var subParts = [formatSigned(trend.delta) + '¢ avg'];
+            if (trend.reversal) { subParts.push(trend.reversal); }
+            trendSub.textContent = subParts.join(' · ');
+        } else {
+            trendEl.className = 'period-value steady';
+            trendEl.textContent = '–';
+            trendSub.textContent = 'Not enough history';
+        }
+
+        var low = periodLow(series, first, last);
+        var lowEl = document.getElementById('p-low');
+        var lowSub = document.getElementById('p-low-sub');
+        if (low) {
+            lowEl.innerHTML = fmt(low.value) + '<span class="unit">¢</span>';
+            lowSub.textContent = low.isCurrent
+                ? 'Now'
+                : formatTime(low.time, true) + ' (' + formatSigned(low.value - series.min[last]) + '¢ vs now)';
+        } else {
+            lowEl.textContent = '–';
+            lowSub.textContent = '';
+        }
+    }
+
     /**
      * Builds one comparison tile showing how much a region's price differs from a reference.
      *
@@ -651,13 +1002,12 @@
     function compareTile(label, diff) {
         if (diff === null) { return ''; }
         var cls = Math.abs(diff) < 0.05 ? '' : (diff > 0 ? 'up' : 'down');
-        var sign = diff > 0.05 ? '+' : (diff < -0.05 ? '−' : '');
-        return '<div class="tile"><div class="label">' + label + '</div><div class="value ' + cls + '">' + sign +
-            Math.abs(diff).toFixed(1) + ' <span class="unit">¢/L</span></div></div>';
+        return '<div class="tile"><div class="label">' + label + '</div><div class="value ' + cls + '">' +
+            formatSigned(diff) + ' <span class="unit">¢/L</span></div></div>';
     }
 
     /**
-     * Refreshes the tiles, comparisons, chart and minimap for the current selection.
+     * Refreshes the range bar, period stats, comparisons, chart and minimap for the current selection.
      *
      * @param {boolean} recenter - Fit the minimap to the region; true only when the region itself changed.
      * @param {boolean} scrollToEnd - Scroll the chart to the latest edge when entering a scrollable window.
@@ -668,13 +1018,12 @@
         // The axis ends at the render time, but the figures come from the latest step that has prices.
         var last = series.n.length - 1;
         while (last > 0 && !series.n[last]) { last--; }
+        var first = Math.max(0, DATA.times.length - 1 - state.hours);
         var name = region ? region.name : 'All regions';
 
         document.getElementById('title').textContent = DATA.gas_type + ' – ' + name;
-        document.getElementById('t-mean').innerHTML = fmt(series.mean[last]) + ' <span class="unit">¢</span>';
-        document.getElementById('t-min').innerHTML = fmt(series.min[last]) + ' <span class="unit">¢</span>';
-        document.getElementById('t-max').innerHTML = fmt(series.max[last]) + ' <span class="unit">¢</span>';
-        document.getElementById('t-n').textContent = series.n[last];
+        updateRangeBar(series.min[last], series.mean[last], series.max[last], series.n[last]);
+        updatePeriodStats(series, first, last);
         document.getElementById('peek').textContent = name + ' · ' + fmt(series.mean[last]) + '¢ average';
 
         // --- Comparisons only make sense for a single region ---------------------------
@@ -689,8 +1038,12 @@
             }
         }
         document.getElementById('compare').innerHTML = html;
-        document.getElementById('note-text').textContent =
-            'Last updated ' + formatStamp(DATA.times[DATA.times.length - 1]) + ' (Montréal time). Differences compare average prices.';
+        var note = 'Last updated ' + formatStamp(DATA.times[DATA.times.length - 1]) +
+            ' (Montréal time). Differences compare average prices.';
+        if (state.hours >= PERIOD_STATS_MIN_HOURS) {
+            note += ' Trend uses a 24 h rolling average to remove the daily price cycle.';
+        }
+        document.getElementById('note-text').textContent = note;
 
         updateChart(series, scrollToEnd);
         updateMap(recenter);
