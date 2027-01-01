@@ -116,7 +116,7 @@
         border-radius: 10px; padding: 8px; margin-bottom: 14px;
     }
     .chart-row { display: flex; flex: 1; min-height: 0; }
-    #chart-yaxis { flex: 0 0 50px; width: 50px; height: 100%; }
+    #chart-yaxis { flex: 0 0 50px; width: 50px; align-self: flex-start; }
     .chart-scroll-wrap { position: relative; flex: 1; min-width: 0; display: flex; }
     .chart-scroll {
         flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
@@ -625,6 +625,8 @@
             yAxisCanvas.width = targetW;
             yAxisCanvas.height = targetH;
         }
+        // Match the chart canvas's CSS height so a horizontal scrollbar in the scroller does not stretch the y-axis.
+        yAxisCanvas.style.height = height + 'px';
         var ctx = yAxisCanvas.getContext('2d');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, Y_AXIS_WIDTH, height);
